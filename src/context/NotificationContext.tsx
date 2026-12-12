@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from 'r
 import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
 import { API_BASE } from '../config';
+import { apiClient } from '@/api/client';
 
 interface NotificationContextType {
   unreadCount: number;
@@ -98,17 +99,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         applicationServerKey: urlBase64ToUint8Array(publicVapidKey)
       });
 
-      const response = await fetch(`${API_BASE}/workspace/notifications/subscribe/`, {
+      await apiClient('/workspace/notifications/subscribe/', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(subscription)
+        data: subscription
       });
       
-      if (!response.ok) throw new Error("Failed to subscribe");
-
       toast.success('Successfully subscribed to notifications!');
     } catch (error) {
       console.error('Error subscribing to push:', error);

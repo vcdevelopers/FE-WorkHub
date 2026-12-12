@@ -284,11 +284,11 @@ export function BulkTaskUpload({
   const parseCSV = (text: string): BulkTaskRow[] => {
     // 1. Strip UTF-8 BOM if present
     const cleanText = text.replace(/^\uFEFF/, "");
-    const lines = cleanText.split(/\r?\n/).filter(line => line.trim().length > 0);
-    if (lines.length < 1) return [];
+    if (!cleanText.trim()) return [];
 
-    // Auto-detect delimiter: comma, semicolon, or tab
-    const firstLine = lines[0] || "";
+    // Auto-detect delimiter from the first non-empty line: comma, semicolon, or tab
+    const firstNewlineIdx = cleanText.search(/\r?\n/);
+    const firstLine = firstNewlineIdx === -1 ? cleanText : cleanText.slice(0, firstNewlineIdx);
     const commaCount = (firstLine.match(/,/g) || []).length;
     const semicolonCount = (firstLine.match(/;/g) || []).length;
     const tabCount = (firstLine.match(/\t/g) || []).length;
@@ -296,40 +296,53 @@ export function BulkTaskUpload({
     if (semicolonCount > commaCount && semicolonCount > tabCount) delimiter = ";";
     else if (tabCount > commaCount && tabCount > semicolonCount) delimiter = "\t";
 
-    const parseLine = (line: string): string[] => {
-      const result: string[] = [];
-      let current = "";
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (char === '"' || char === "'") {
-          if (inQuotes && line[i + 1] === char) {
-            current += char;
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (char === delimiter && !inQuotes) {
-          result.push(current.trim());
-          current = "";
-        } else {
-          current += char;
-        }
-      }
-      result.push(current.trim());
-      return result;
-    };
+    // RFC-4180 quote-aware CSV parser (handles commas, spaces, apostrophes, and newlines inside double quotes)
+    const rows: string[][] = [];
+    let currentRow: string[] = [];
+    let currentField = "";
+    let inQuotes = false;
 
-    const rawHeaders = parseLine(lines[0]);
+    for (let i = 0; i < cleanText.length; i++) {
+      const char = cleanText[i];
+      if (char === '"') {
+        if (inQuotes && cleanText[i + 1] === '"') {
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === delimiter && !inQuotes) {
+        currentRow.push(currentField.trim());
+        currentField = "";
+      } else if ((char === "\r" || char === "\n") && !inQuotes) {
+        if (char === "\r" && cleanText[i + 1] === "\n") {
+          i++;
+        }
+        currentRow.push(currentField.trim());
+        if (currentRow.some(cell => cell.length > 0)) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentField = "";
+      } else {
+        currentField += char;
+      }
+    }
+    currentRow.push(currentField.trim());
+    if (currentRow.some(cell => cell.length > 0)) {
+      rows.push(currentRow);
+    }
+
+    if (rows.length < 1) return [];
+
+    const rawHeaders = rows[0];
     // Clean headers by removing all non-alphanumeric chars
     const headerLine = rawHeaders.map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
-    const dataLines = lines.slice(1);
+    const dataRows = rows.slice(1);
 
     const parsedRows: BulkTaskRow[] = [];
 
-    dataLines.forEach((lineStr, index) => {
-      if (!lineStr.trim()) return;
-      const values = parseLine(lineStr);
+    dataRows.forEach((values, index) => {
       const rowDict: Record<string, string> = {};
       headerLine.forEach((h, i) => {
         if (values[i] !== undefined) {
@@ -1047,7 +1060,7 @@ export function BulkTaskUpload({
               </div>
               <p className="text-sm font-bold text-foreground">Click to upload or drag & drop CSV file</p>
               <p className="text-xs text-muted-foreground mt-1 text-center max-w-sm">
-                Supported columns: Task Topic, Description, Status, Priority, Created Date, Due Date, Due Time, Project, Assigned To, Type, Platform, Estimated Effort, Urgent, Tags
+                Supported columns: Task Topic, Description, Status, Priority, Created Date, Created Time, Due Date, Due Time, Project, Assigned To, Type, Platform, Estimated Effort, Urgent, Tags
               </p>
               <div className="flex items-center gap-2 mt-4">
                 <Button
@@ -1585,7 +1598,7 @@ export function BulkTaskUpload({
                     <span className="flex items-center gap-1.5 font-medium text-foreground">
                       <MoveHorizontal className="h-3.5 w-3.5 text-primary shrink-0" />
                       <span>
-                        Scrollable Table ({tableLayoutMode === "compact" ? "11 Columns" : "18 Columns Wide"}). Drag the slider above, use trackpad/wheel, or click quick-jump buttons.
+                        Scrollable Table ({tableLayoutMode === "compact" ? "12 Columns" : "18 Columns Wide"}). Drag the slider above, use trackpad/wheel, or click quick-jump buttons.
                       </span>
                     </span>
                     <span className="font-mono text-[10px] text-muted-foreground hidden md:inline">
@@ -1610,6 +1623,7 @@ export function BulkTaskUpload({
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">Status</th>
                             <th className="py-2.5 px-3 text-left w-32 min-w-[125px] whitespace-nowrap">Priority</th>
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">Created Date</th>
+                            <th className="py-2.5 px-3 text-left w-28 min-w-[110px] whitespace-nowrap">Created Time</th>
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">
                               Due Date <span className="text-destructive">*</span>
                             </th>
@@ -1628,6 +1642,7 @@ export function BulkTaskUpload({
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">Status</th>
                             <th className="py-2.5 px-3 text-left w-32 min-w-[125px] whitespace-nowrap">Priority</th>
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">Created Date</th>
+                            <th className="py-2.5 px-3 text-left w-28 min-w-[110px] whitespace-nowrap">Created Time</th>
                             <th className="py-2.5 px-3 text-left w-28 min-w-[110px] whitespace-nowrap">Created Time</th>
                             <th className="py-2.5 px-3 text-left w-40 min-w-[155px] whitespace-nowrap">
                               Due Date <span className="text-destructive">*</span>
@@ -1758,17 +1773,15 @@ export function BulkTaskUpload({
                                   </div>
                                 </td>
 
-                                {/* Created Time in All Columns Mode */}
-                                {tableLayoutMode !== "compact" && (
-                                  <td className="py-2 px-3 w-28 min-w-[110px]">
-                                    <Input
-                                      value={row.createdTime || ""}
-                                      onChange={(e) => handleUpdateRow(row.id, { createdTime: e.target.value })}
-                                      placeholder="Auto"
-                                      className="h-7 text-xs font-mono w-full"
-                                    />
-                                  </td>
-                                )}
+                                {/* Created Time */}
+                                <td className="py-2 px-3 w-28 min-w-[110px]">
+                                  <Input
+                                    value={row.createdTime || ""}
+                                    onChange={(e) => handleUpdateRow(row.id, { createdTime: e.target.value })}
+                                    placeholder="Auto"
+                                    className="h-7 text-xs font-mono w-full"
+                                  />
+                                </td>
 
                                 {/* Due Date (Normalized with fallback & friendly preview) */}
                                 <td className="py-2 px-3 w-40 min-w-[155px]">

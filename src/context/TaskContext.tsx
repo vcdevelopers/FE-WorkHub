@@ -502,13 +502,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
   const markNotificationRead = async (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id.toString() !== id.toString()));
     try {
-      await fetch(`${API_BASE}/workspace/notifications/${id}/`, {
+      await apiClient(`/workspace/notifications/${id}/`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ is_read: true })
+        data: { is_read: true }
       });
     } catch (err) {
       console.error("Failed to mark notification read", err);
@@ -520,13 +516,9 @@ export function TaskProvider({ children }: { children: ReactNode }) {
     setNotifications([]);
     try {
       for (const id of unreadIds) {
-        await fetch(`${API_BASE}/workspace/notifications/${id}/`, {
+        await apiClient(`/workspace/notifications/${id}/`, {
           method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ is_read: true })
+          data: { is_read: true }
         });
       }
     } catch (err) {

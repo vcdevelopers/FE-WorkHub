@@ -139,7 +139,7 @@ export function AIAgentSheet() {
           </div>
         ) : (
           messages.map((msg, i) => {
-            const isHtml = msg.text.trim().startsWith('<');
+            const isHtml = msg.text.trim().startsWith('<') || /<[a-z][\s\S]*>/i.test(msg.text);
             const isUser = msg.role === 'user';
             return (
               <div key={i} className={`flex ${isUser ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2`}>

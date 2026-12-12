@@ -13,6 +13,33 @@ let failedQueue: Array<{
   reject: (reason?: any) => void;
 }> = [];
 
+const clearStoredAuth = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("refresh_token");
+  sessionStorage.removeItem("token");
+  localStorage.removeItem("role");
+  localStorage.removeItem("username");
+  localStorage.removeItem("fullName");
+  localStorage.removeItem("email");
+  localStorage.removeItem("user_type");
+  localStorage.removeItem("cross_department_access");
+  localStorage.removeItem("org_name");
+  localStorage.removeItem("site_name");
+  localStorage.removeItem("settings");
+};
+
+const handleSessionExpiry = (reason = "Session expired") => {
+  clearStoredAuth();
+  const authErr: any = new Error(reason);
+  authErr.status = 401;
+  authErr.code = "token_not_valid";
+  processQueue(authErr, null);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: { reason } }));
+  }
+  return authErr;
+};
+
 const processQueue = (error: any, token: string | null = null) => {
   failedQueue.forEach((prom) => {
     if (error) {
@@ -74,45 +101,56 @@ export const apiClient = async <T = any>(endpoint: string, options: ApiOptions =
   // Handle 401 Unauthorized with automatic JWT refresh
   if (res.status === 401 && !options._retry && !endpoint.includes('/auth/login/') && !endpoint.includes('/auth/refresh/')) {
     const refreshToken = localStorage.getItem("refresh_token");
-    if (refreshToken) {
-      if (isRefreshing) {
-        return new Promise<string>((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((newToken: string) => {
-          headers.set("Authorization", `Bearer ${newToken}`);
-          return apiClient<T>(endpoint, { ...options, _retry: true, headers });
-        });
-      }
+    if (!refreshToken) {
+      // No refresh token available to recover the session
+      const authErr = handleSessionExpiry("No refresh token available");
+      throw authErr;
+    }
 
-      options._retry = true;
-      isRefreshing = true;
+    if (isRefreshing) {
+      return new Promise<string>((resolve, reject) => {
+        failedQueue.push({ resolve, reject });
+      }).then((newToken: string) => {
+        headers.set("Authorization", `Bearer ${newToken}`);
+        return apiClient<T>(endpoint, { ...options, _retry: true, headers });
+      });
+    }
 
-      try {
-        const refreshRes = await fetch(`${API_BASE}/auth/refresh/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh: refreshToken }),
-        });
+    options._retry = true;
+    isRefreshing = true;
 
-        if (refreshRes.ok) {
-          const refreshData = await refreshRes.json();
-          const newAccess = refreshData.access;
-          if (newAccess) {
-            localStorage.setItem("token", newAccess);
-            if (refreshData.refresh) {
-              localStorage.setItem("refresh_token", refreshData.refresh);
-            }
-            processQueue(null, newAccess);
-            headers.set("Authorization", `Bearer ${newAccess}`);
-            return apiClient<T>(endpoint, { ...options, _retry: true, headers });
+    try {
+      const refreshRes = await fetch(`${API_BASE}/auth/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: refreshToken }),
+      });
+
+      if (refreshRes.ok) {
+        const refreshData = await refreshRes.json();
+        const newAccess = refreshData.access;
+        if (newAccess) {
+          localStorage.setItem("token", newAccess);
+          if (refreshData.refresh) {
+            localStorage.setItem("refresh_token", refreshData.refresh);
           }
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent('auth:token-refreshed', { detail: { token: newAccess } }));
+          }
+          processQueue(null, newAccess);
+          headers.set("Authorization", `Bearer ${newAccess}`);
+          return apiClient<T>(endpoint, { ...options, _retry: true, headers });
         }
-        processQueue(new Error("Session expired"), null);
-      } catch (err) {
-        processQueue(err, null);
-      } finally {
-        isRefreshing = false;
       }
+
+      // Refresh failed (401 or invalid token)
+      const authErr = handleSessionExpiry("Session expired");
+      throw authErr;
+    } catch (err: any) {
+      const authErr = handleSessionExpiry(err?.message || "Session expired");
+      throw authErr;
+    } finally {
+      isRefreshing = false;
     }
   }
 

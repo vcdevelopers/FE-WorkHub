@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-import { API_BASE } from '@/config';
+import { apiClient } from '@/api/client';
 
 export interface BrandSettings {
   id?: number;
@@ -57,14 +57,9 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const fetchBranding = async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_BASE}/branding/settings/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.length > 0) {
-          updateBrandingState(data[0]);
-        }
+      const data = await apiClient('/branding/settings/');
+      if (data && data.length > 0) {
+        updateBrandingState(data[0]);
       }
     } catch (e) {
       console.error('Failed to fetch branding', e);

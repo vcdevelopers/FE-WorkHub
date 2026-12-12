@@ -18,7 +18,7 @@ interface AuthContextType {
   accessRoutes: any[];
   settings: any;
   login: (token: string, user_id: string, role?: string, user_type?: string) => void;
-  logout: () => void;
+  logout: (sessionExpired?: boolean, reason?: string) => void;
   isAuthenticated: boolean;
   isLoading: boolean;
 }
@@ -94,14 +94,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toast.error(data.warning, { duration: 10000 });
       }
     } catch (error: any) {
-      if (error?.status === 401) {
-        logout();
+      if (error?.status === 401 || error?.status === 403 || error?.message?.includes("Session expired") || error?.message?.includes("Token is invalid")) {
+        logout(true, "Your session has expired. Please log in again.");
       }
       console.error(error);
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    const handleSessionExpired = (e: any) => {
+      logout(true, e.detail?.reason);
+    };
+
+    const handleTokenRefreshed = (e: any) => {
+      if (e.detail?.token) {
+        setToken(e.detail.token);
+      }
+    };
+
+    window.addEventListener('auth:session-expired', handleSessionExpired);
+    window.addEventListener('auth:token-refreshed', handleTokenRefreshed);
+
+    return () => {
+      window.removeEventListener('auth:session-expired', handleSessionExpired);
+      window.removeEventListener('auth:token-refreshed', handleTokenRefreshed);
+    };
+  }, []);
 
   const accessRoutesRef = useRef(accessRoutes);
   useEffect(() => {
@@ -159,7 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const logout = () => {
+  const logout = (sessionExpired = false, reason?: string) => {
     setToken(null);
     setRole(null);
     setUsername(null);
@@ -182,8 +202,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('org_name');
     localStorage.removeItem('site_name');
     localStorage.removeItem('settings');
+    sessionStorage.removeItem('token');
     navigate('/login');
-    toast.success('Logged out successfully');
+    if (sessionExpired) {
+      toast.error(reason || 'Your session has expired. Please log in again.');
+    } else {
+      toast.success('Logged out successfully');
+    }
   };
 
   return (
