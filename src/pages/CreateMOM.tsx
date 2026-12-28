@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { ArrowLeft, FileText, Users, ListTodo, Plus, Trash2, Search, MapPin, Calendar, UserPlus, ClipboardList, Share2, Download, Save, Send } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { apiClient } from '@/api/client';
 import { useToast } from '@/hooks/use-toast';
 import { API_BASE } from "@/config";
 
@@ -27,6 +28,17 @@ export default function CreateMOM() {
   const [newStartTime, setNewStartTime] = useState('');
   const [newEndTime, setNewEndTime] = useState('');
   const [newMeetingType, setNewMeetingType] = useState('');
+  const [selectedProjectId, setSelectedProjectId] = useState(() => new URLSearchParams(window.location.search).get("project") || "");
+  const [momProjects, setMomProjects] = useState<Array<{ id: number; name: string }>>([]);
+
+  useEffect(() => {
+    apiClient("/projects/?page_size=100")
+      .then((res: any) => {
+        const list = Array.isArray(res) ? res : res?.results || [];
+        setMomProjects(list.map((p: any) => ({ id: p.id, name: p.name })));
+      })
+      .catch(() => {});
+  }, []);
   const [newPreparedBy, setNewPreparedBy] = useState('');
   const [newMeetingStatus, setNewMeetingStatus] = useState('scheduled');
   const [isSaving, setIsSaving] = useState(false);
@@ -185,6 +197,7 @@ export default function CreateMOM() {
           start_time: newStartTime || null,
           end_time: newEndTime || null,
           meeting_type: newMeetingType,
+          project: selectedProjectId ? Number(selectedProjectId) : null,
           prepared_by: newPreparedBy,
           meeting_status: finalStatus,
           tags: []
@@ -385,6 +398,23 @@ export default function CreateMOM() {
                 <SelectItem value="weekly sync">Weekly Sync</SelectItem>
                 <SelectItem value="quaterly business review">Quarterly Business Review</SelectItem>
                 <SelectItem value="escalation">Escalation</SelectItem>
+                <SelectItem value="custom">Custom</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm font-medium text-slate-700">Project (Optional)</Label>
+            <Select value={selectedProjectId || "none"} onValueChange={(v) => setSelectedProjectId(v === "none" ? "" : v)}>
+              <SelectTrigger className="border-slate-200 h-10">
+                <SelectValue placeholder="Select project" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No Project</SelectItem>
+                {momProjects.map((p) => (
+                  <SelectItem key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

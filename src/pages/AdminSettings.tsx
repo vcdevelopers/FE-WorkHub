@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DailySummarySettingsCard } from "@/components/settings/DailySummarySettingsCard";
 import {
   Settings,
   Shield,
@@ -248,6 +249,10 @@ export default function AdminSettings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <div className="mt-6">
+        <DailySummarySettingsCard />
+      </div>
     </div>
   );
 }

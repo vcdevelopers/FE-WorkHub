@@ -3,6 +3,8 @@ import RoleBaseAccessPage from "./RoleAccess";
 import UsersRoles from "./UsersRoles";
 import SetupCourses from "./SetupCourses";
 import SetupCertificates from "./SetupCertificates";
+import { DailySummarySettingsCard } from "@/components/settings/DailySummarySettingsCard";
+import { UserBrandingPreferencesCard } from "@/components/settings/UserBrandingPreferencesCard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
@@ -186,6 +188,7 @@ const tabs = [
   { value: "requests",     label: "Pending Registrations",   icon: Clock },
   { value: "courses",      label: "Courses",                 icon: GraduationCap },
   { value: "certificates", label: "Certificates",            icon: FileBadge },
+  { value: "personal-preferences", label: "Personal Preferences", icon: Settings2 },
   { value: "settings",     label: "System Settings",         icon: Settings2 },
 ];
 
@@ -240,6 +243,9 @@ export default function SetupPage() {
           </TabsContent>
           <TabsContent value="certificates" className="m-0 p-6">
             <SetupCertificates />
+          </TabsContent>
+          <TabsContent value="personal-preferences" className="m-0 p-6">
+            <UserBrandingPreferencesCard />
           </TabsContent>
           <TabsContent value="settings" className="m-0 p-6">
             <SystemSettingsTab />
@@ -617,6 +623,9 @@ function SystemSettingsTab() {
           </Button>
         </CardContent>
       </Card>
+      <div className="mt-6 space-y-6">
+        <DailySummarySettingsCard />
+      </div>
       </div>
     </div>
   );

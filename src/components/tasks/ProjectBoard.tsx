@@ -50,23 +50,25 @@ interface Project {
 interface ProjectBoardProps {
   projectId: number;
   onBack: () => void;
+  hideHeader?: boolean;
 }
 
 
 const DEFAULT_COLUMNS = [
-  { id: "planning", title: "Planning", color: "bg-slate-400" },
+  { id: "yet_to_start", title: "Yet to Start", color: "bg-slate-400" },
   { id: "open", title: "Open", color: "bg-blue-400" },
-  { id: "pending", title: "Pending", color: "bg-yellow-500" },
-  { id: "review", title: "Review", color: "bg-purple-500" },
-  { id: "completed", title: "Completed", color: "bg-green-500" },
-  { id: "closed", title: "Closed", color: "bg-red-500" },
+  { id: "in_progress", title: "In Progress", color: "bg-amber-500" },
+  { id: "in_review", title: "In Review", color: "bg-purple-500" },
+  { id: "completed", title: "Completed", color: "bg-emerald-500" },
 ];
 
 // Mapping frontend status values to display statuses if they differ slightly
 const STATUS_MAPPING: Record<string, string> = {
-  "in_progress": "open",
+  "planning": "yet_to_start",
+  "pending": "yet_to_start",
+  "review": "in_review",
   "done": "completed",
-  "hold": "pending",
+  "hold": "yet_to_start",
   "on_hold": "pending",
   "delay": "review",
   "delayed": "review",
@@ -81,7 +83,7 @@ const getMappedStatus = (status: string, columns: Array<{ id: string }>) => {
   return mapped;
 };
 
-export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
+export default function ProjectBoard({ projectId, onBack, hideHeader = false }: ProjectBoardProps) {
   const { token, username } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
@@ -92,7 +94,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [showCreateModalForCol, setShowCreateModalForCol] = useState<string | null>(null);
   const [addingToCol, setAddingToCol] = useState<string | null>(null);
-  
+
   // Custom columns state
   const [columns, setColumns] = useState<Array<{ id: string; title: string; color: string }>>(DEFAULT_COLUMNS);
   const [isAddingCol, setIsAddingCol] = useState(false);
@@ -189,7 +191,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
     if (!confirm("Are you sure you want to delete this section? Tasks in this section will be moved to Pending.")) return;
 
     const newCols = columns.filter(c => c.id !== colId);
-    
+
     // Update tasks status in UI/DB
     const tasksToMove = (project?.imported_tasks || []).filter(t => getMappedStatus(t.status, columns) === colId);
     for (const task of tasksToMove) {
@@ -203,7 +205,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
     if (!newTaskTitle.trim()) return;
     const title = newTaskTitle.trim();
     const tempId = Date.now();
-    
+
     // Optimistic UI update
     setProject(prev => {
       if (!prev) return prev;
@@ -237,7 +239,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
   const addTaskWithDetails = async (taskData: any) => {
     if (!showCreateModalForCol) return;
     const tempId = Date.now();
-    
+
     // Optimistic UI update
     setProject(prev => {
       if (!prev) return prev;
@@ -249,8 +251,8 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
       const res = await fetch(`${API_BASE}/projects/${projectId}/add_task/`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({ 
-          title: taskData.title, 
+        body: JSON.stringify({
+          title: taskData.title,
           status: showCreateModalForCol,
           due_date: taskData.dueDate,
           description: taskData.description,
@@ -263,7 +265,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
         toast.error("Failed to create task");
       } else {
         const data = await res.json();
-        
+
         if (taskData.attachments && taskData.attachments.length > 0 && data.task_id) {
           try {
             await Promise.all(taskData.attachments.map(async (file: File) => {
@@ -280,7 +282,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
             toast.error("Task created, but some file uploads failed.");
           }
         }
-        
+
         toast.success("Task created successfully");
         fetchProject();
       }
@@ -307,9 +309,9 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ status: newStatus })
       });
-      
+
       if (!res.ok) {
-         fetchProject(); // Revert on failure
+        fetchProject(); // Revert on failure
       }
     } catch (e) {
       console.error(e);
@@ -322,28 +324,28 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
       setDragCard(null);
       return;
     }
-    
+
     // Check if dragging to a completed state
     const isCompletedState = ['completed', 'done'].includes(toStatus.toLowerCase());
-    
+
     if (isCompletedState) {
-        try {
-            // Fetch the task details first to check for blocking dependencies
-            const res = await fetch(`${API_BASE}/projects/tasks/${dragCard.taskId}/`, { headers: { "Authorization": `Bearer ${token}` } });
-            if (res.ok) {
-                const taskDetails = await res.json();
-                if (taskDetails.blocked_by && taskDetails.blocked_by.length > 0) {
-                    const hasIncompleteDeps = taskDetails.blocked_by.some((dep: any) => !['completed', 'done'].includes(dep.status.toLowerCase()));
-                    if (hasIncompleteDeps) {
-                        alert("Cannot complete task: It has active blocking dependencies!");
-                        setDragCard(null);
-                        return;
-                    }
-                }
+      try {
+        // Fetch the task details first to check for blocking dependencies
+        const res = await fetch(`${API_BASE}/projects/tasks/${dragCard.taskId}/`, { headers: { "Authorization": `Bearer ${token}` } });
+        if (res.ok) {
+          const taskDetails = await res.json();
+          if (taskDetails.blocked_by && taskDetails.blocked_by.length > 0) {
+            const hasIncompleteDeps = taskDetails.blocked_by.some((dep: any) => !['completed', 'done'].includes(dep.status.toLowerCase()));
+            if (hasIncompleteDeps) {
+              alert("Cannot complete task: It has active blocking dependencies!");
+              setDragCard(null);
+              return;
             }
-        } catch (e) {
-            console.error("Failed to check dependencies", e);
+          }
         }
+      } catch (e) {
+        console.error("Failed to check dependencies", e);
+      }
     }
 
     await updateTaskStatus(dragCard.taskId, toStatus);
@@ -382,36 +384,44 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
   });
 
   return (
-    <div className="flex flex-col h-full animate-fade-in space-y-3">
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onBack} className="mr-1 h-8">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back to Projects
-          </Button>
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-lg font-bold text-foreground">{project.name}</h2>
-            <Badge variant="outline" className="text-[9px] px-1.5 py-0 uppercase tracking-wider">{project.status}</Badge>
+    <div className="flex flex-col h-full animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-3">
+      <div className="flex flex-wrap items-center justify-between mb-1.5 gap-3">
+        {hideHeader ? (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-52 sm:w-64">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search tasks or #ID..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-background rounded-lg"
+              />
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="relative w-48 sm:w-64">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input 
-              placeholder="Search tasks or #ID..." 
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="h-7 pl-8 text-xs bg-background"
-            />
+        ) : (
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={onBack} className="mr-1 h-8">
+              <ArrowLeft className="h-4 w-4 mr-1" /> Back
+            </Button>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-lg font-bold text-foreground">{project.name}</h2>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0 uppercase tracking-wider">{project.status}</Badge>
+            </div>
           </div>
-          <div className="flex items-center bg-muted/50 p-0.5 rounded-lg border">
-          <Button variant={viewMode === "kanban" ? "secondary" : "ghost"} size="sm" className="h-7 px-2 rounded-md text-xs gap-1" onClick={() => setViewMode("kanban")}>
-            <LayoutGrid className="h-3 w-3" /> <span className="hidden sm:inline">Kanban</span>
-          </Button>
-          <Button variant={viewMode === "list" ? "secondary" : "ghost"} size="sm" className="h-7 px-2 rounded-md text-xs gap-1" onClick={() => setViewMode("list")}>
-            <List className="h-3 w-3" /> <span className="hidden sm:inline">List</span>
-          </Button>
+        )}
+        {!hideHeader && (
+          <div className="flex items-center gap-3">
+            <div className="relative w-48 sm:w-64">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search tasks or #ID..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="h-7 pl-8 text-xs bg-background"
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-x-auto min-h-[500px]">
@@ -420,9 +430,9 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
             {columns.map(col => {
               const colTasks = tasks.filter(t => getMappedStatus(t.status, columns) === col.id);
               return (
-                <div 
-                  key={col.id} 
-                  className="w-[250px] shrink-0 flex flex-col bg-muted/40 rounded-xl border border-border/50 max-h-[calc(100vh-220px)]"
+                <div
+                  key={col.id}
+                  className="w-[260px] shrink-0 flex flex-col bg-muted/40 rounded-2xl border border-border/60 shadow-xs hover:shadow-md transition-all duration-200 max-h-[calc(100vh-220px)]"
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); handleDrop(col.id); }}
                 >
@@ -442,7 +452,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                       />
                     ) : (
                       <>
-                        <h3 
+                        <h3
                           className="text-xs font-semibold text-foreground flex-1 truncate cursor-pointer hover:underline"
                           onDoubleClick={() => {
                             setEditingColId(col.id);
@@ -452,7 +462,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                           {col.title}
                         </h3>
                         <Badge variant="secondary" className="text-[9px] px-1 h-4 mr-0.5 shrink-0">{colTasks.length}</Badge>
-                        
+
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button size="icon" variant="ghost" className="h-5 w-5 shrink-0 opacity-60 hover:opacity-100">
@@ -473,7 +483,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                       </>
                     )}
                   </div>
- 
+
                   <div className="flex-1 overflow-y-auto px-2 py-2 min-h-[150px]">
                     <div className="space-y-2 pb-1">
                       {colTasks.map(task => {
@@ -482,19 +492,19 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                         const progress = totalChecks > 0 ? (completedChecks / totalChecks) * 100 : 0;
                         const daysAgo = task.created_at ? Math.floor((new Date().getTime() - new Date(task.created_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
                         const hoursAgo = task.created_at ? Math.floor(((new Date().getTime() - new Date(task.created_at).getTime()) / (1000 * 60 * 60)) % 24) : 0;
-                        
+
                         return (
-                          <Card 
-                            key={task.id} 
-                            draggable 
+                          <Card
+                            key={task.id}
+                            draggable
                             onDragStart={(e) => {
                               e.dataTransfer.setData('text/plain', '');
                               setDragCard({ taskId: task.id, fromCol: col.id });
                             }}
                             className={`bg-card text-card-foreground border-l-4 cursor-grab active:cursor-grabbing hover:shadow-md transition-all group overflow-hidden rounded-lg shadow-sm
-                              ${(task.healthStatus || (task as any).health_status) === 'red' ? 'border-l-destructive' : 
-                                (task.healthStatus || (task as any).health_status) === 'yellow' ? 'border-l-amber-500' : 
-                                (task.healthStatus || (task as any).health_status) === 'green' ? 'border-l-emerald-500' : 'border-l-border'} border-y border-r border-y-border border-r-border hover:border-primary/40`}
+                              ${(task.healthStatus || (task as any).health_status) === 'red' ? 'border-l-destructive' :
+                                (task.healthStatus || (task as any).health_status) === 'yellow' ? 'border-l-amber-500' :
+                                  (task.healthStatus || (task as any).health_status) === 'green' ? 'border-l-emerald-500' : 'border-l-border'} border-y border-r border-y-border border-r-border hover:border-primary/40`}
                           >
                             <CardContent className="p-3 relative" onClick={() => setSelectedTaskId(task.id)} role="button">
                               {/* Title */}
@@ -516,7 +526,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                                   </span>
                                 )}
                               </div>
-                              
+
                               {/* Created By & Time Ago */}
                               <div className="text-xs mb-3 space-y-1 text-muted-foreground">
                                 <p>Created By: <span className="font-medium text-foreground">{task.created_by_name && task.created_by_name !== "Unknown" ? task.created_by_name : (username || task.assigned_to_name || "System")}</span></p>
@@ -524,7 +534,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                                   <p className="text-[10px] italic">{daysAgo}d {hoursAgo}h ago</p>
                                 ) : null}
                               </div>
-                              
+
                               {/* Progress */}
                               {totalChecks > 0 && (
                                 <div className="mb-3">
@@ -537,7 +547,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                                   </div>
                                 </div>
                               )}
-                              
+
                               {/* Footer: Date, Assignees and Delete Icon */}
                               <div className="flex justify-between items-center text-muted-foreground text-[10px] font-medium pt-2 border-t border-border/40 mt-1">
                                 <div className="flex items-center gap-2">
@@ -546,20 +556,20 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                                     {(task.assignees_detail && task.assignees_detail.length > 0) ? (
                                       task.assignees_detail.map((assignee: any, idx: number) => (
                                         <Avatar key={assignee.id || idx} className="h-5 w-5 border border-background" title={assignee.name}>
-                                          <AvatarFallback className="text-[7px] bg-primary/10 text-primary">{assignee.name ? assignee.name.substring(0,2).toUpperCase() : 'U'}</AvatarFallback>
+                                          <AvatarFallback className="text-[7px] bg-primary/10 text-primary">{assignee.name ? assignee.name.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
                                         </Avatar>
                                       ))
                                     ) : task.assignee_detail ? (
                                       <Avatar className="h-5 w-5 border border-background" title={task.assignee_detail.name}>
-                                        <AvatarFallback className="text-[7px] bg-primary/10 text-primary">{task.assignee_detail.name ? task.assignee_detail.name.substring(0,2).toUpperCase() : 'U'}</AvatarFallback>
+                                        <AvatarFallback className="text-[7px] bg-primary/10 text-primary">{task.assignee_detail.name ? task.assignee_detail.name.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
                                       </Avatar>
                                     ) : null}
                                   </div>
                                 </div>
-                                <Button 
-                                  size="icon" 
-                                  variant="ghost" 
-                                  className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10 -mr-1" 
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-destructive/10 -mr-1"
                                   onClick={(e) => { e.stopPropagation(); deleteTask(task.id); }}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -571,11 +581,11 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                       })}
                     </div>
                   </div>
- 
+
                   <div className="p-2 bg-background/30 rounded-b-xl border-t border-border/50 shrink-0">
-                    <Button 
-                      variant="ghost" 
-                      className="w-full justify-start text-[11px] text-muted-foreground h-7 px-1.5 hover:text-primary hover:bg-primary/5 transition-colors" 
+                    <Button
+                      variant="ghost"
+                      className="w-full justify-start text-[11px] text-muted-foreground h-7 px-1.5 hover:text-primary hover:bg-primary/5 transition-colors"
                       onClick={() => setShowCreateModalForCol(col.id)}
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add task
@@ -588,13 +598,13 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
             {/* Add Section Button/Input in Kanban */}
             {isAddingCol ? (
               <div className="w-[250px] shrink-0 p-3 bg-muted/40 rounded-xl border border-border/50 flex flex-col gap-2">
-                <Input 
-                  placeholder="Section title (e.g. Approval)..." 
-                  value={newColTitle} 
-                  onChange={(e) => setNewColTitle(e.target.value)} 
-                  onKeyDown={(e) => e.key === "Enter" && handleAddColumn()} 
-                  autoFocus 
-                  className="h-8 text-xs bg-background" 
+                <Input
+                  placeholder="Section title (e.g. Approval)..."
+                  value={newColTitle}
+                  onChange={(e) => setNewColTitle(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddColumn()}
+                  autoFocus
+                  className="h-8 text-xs bg-background"
                 />
                 <div className="flex gap-1.5">
                   <Button size="sm" onClick={handleAddColumn} className="flex-1 gradient-primary text-primary-foreground h-8 text-xs">
@@ -606,8 +616,8 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                 </div>
               </div>
             ) : (
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 className="w-[250px] shrink-0 h-[46px] border-dashed border-2 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all rounded-xl flex items-center justify-center gap-1.5 text-xs text-muted-foreground font-semibold"
                 onClick={() => setIsAddingCol(true)}
               >
@@ -638,7 +648,7 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                       />
                     ) : (
                       <>
-                        <h3 
+                        <h3
                           className="text-xs font-semibold text-foreground flex-1 cursor-pointer hover:underline"
                           onDoubleClick={() => {
                             setEditingColId(col.id);
@@ -669,19 +679,40 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                       </>
                     )}
                   </div>
-                  
-                  <div className="space-y-1.5">
-                    {colTasks.map(task => (
-                      <div key={task.id} className="flex items-center justify-between gap-3 p-2 rounded-lg border border-border/50 bg-card hover:border-primary/30 transition-colors shadow-sm group">
-                        <div className="flex items-start gap-2 flex-1 min-w-0">
-                          <CheckCircle2 className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${col.id === 'done' ? 'text-green-500' : 'text-muted-foreground/50'}`} />
+
+                  <div className="space-y-2">
+                    {colTasks.map((task, idx) => (
+                      <div
+                        key={task.id}
+                        style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
+                        className="relative flex items-center justify-between gap-3 p-3 rounded-xl border border-border/60 bg-card/95 backdrop-blur-sm hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group animate-in fade-in slide-in-from-bottom-2 cursor-pointer overflow-hidden"
+                      >
+                        <div className={`absolute left-0 top-0 bottom-0 w-1 ${col.color} opacity-80 group-hover:opacity-100 transition-opacity`} />
+                        <div className="flex items-center gap-3 flex-1 min-w-0 pl-1.5">
+                          <CheckCircle2 className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${col.id === 'completed' ? 'text-emerald-500' : 'text-muted-foreground/40 group-hover:text-primary'}`} />
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-foreground break-words">
-                              <span className="text-muted-foreground font-mono text-[10px] mr-1.5">#{task.id}</span>
+                            <p className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                              <span className="text-muted-foreground font-mono text-[10px] mr-2 bg-muted/60 px-1.5 py-0.5 rounded">#{task.id}</span>
                               {task.title}
                             </p>
-                            {task.due_date && <p className="text-[9px] text-muted-foreground mt-0.5">Due: {task.due_date}</p>}
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                              {task.due_date && (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full">
+                                  Due: {task.due_date}
+                                </span>
+                              )}
+                              {(task as any).priority && (
+                                <span className="inline-flex items-center text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                                  {(task as any).priority}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] font-medium px-2.5 py-1 rounded-full bg-muted/60 text-muted-foreground capitalize">
+                            {col.title}
+                          </span>
                         </div>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -697,10 +728,10 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                         </DropdownMenu>
                       </div>
                     ))}
-                    
-                    <Button 
-                      variant="ghost" 
-                      className="justify-start text-[11px] text-muted-foreground h-7 px-1.5 -ml-1.5 hover:text-primary hover:bg-primary/5 transition-colors" 
+
+                    <Button
+                      variant="ghost"
+                      className="justify-start text-[11px] text-muted-foreground h-7 px-1.5 -ml-1.5 hover:text-primary hover:bg-primary/5 transition-colors"
                       onClick={() => setShowCreateModalForCol(col.id)}
                     >
                       <Plus className="h-3 w-3 mr-1" /> Add task
@@ -714,13 +745,13 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
             <div className="pt-2">
               {isAddingCol ? (
                 <div className="flex items-center gap-1.5 max-w-md border border-primary/30 rounded-lg p-2 bg-primary/5 shadow-sm">
-                  <Input 
-                    placeholder="Section title (e.g. Approval)..." 
-                    value={newColTitle} 
-                    onChange={(e) => setNewColTitle(e.target.value)} 
-                    onKeyDown={(e) => e.key === "Enter" && handleAddColumn()} 
-                    autoFocus 
-                    className="h-8 text-xs bg-background flex-1" 
+                  <Input
+                    placeholder="Section title (e.g. Approval)..."
+                    value={newColTitle}
+                    onChange={(e) => setNewColTitle(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddColumn()}
+                    autoFocus
+                    className="h-8 text-xs bg-background flex-1"
                   />
                   <Button size="sm" onClick={handleAddColumn} className="gradient-primary text-primary-foreground h-8 text-xs px-3">
                     Add Section
@@ -730,8 +761,8 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
                   </Button>
                 </div>
               ) : (
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="border-dashed border-2 hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all rounded-lg flex items-center justify-center gap-1.5 text-xs text-muted-foreground font-semibold px-3 h-8"
                   onClick={() => setIsAddingCol(true)}
                 >
@@ -742,15 +773,15 @@ export default function ProjectBoard({ projectId, onBack }: ProjectBoardProps) {
           </div>
         )}
       </div>
-      <TaskDetailsModal 
-        open={selectedTaskId !== null} 
-        onOpenChange={(open) => !open && setSelectedTaskId(null)} 
-        taskId={selectedTaskId as number} 
+      <TaskDetailsModal
+        open={selectedTaskId !== null}
+        onOpenChange={(open) => !open && setSelectedTaskId(null)}
+        taskId={selectedTaskId as number}
         teamMembers={project?.team || []}
         projectId={project?.id}
       />
-      <CreateTaskModal 
-        open={showCreateModalForCol !== null} 
+      <CreateTaskModal
+        open={showCreateModalForCol !== null}
         onOpenChange={(open) => !open && setShowCreateModalForCol(null)}
         onSubmit={addTaskWithDetails}
         teamMembers={project?.team || []}

@@ -155,7 +155,7 @@ export function TaskWorkspacePanel() {
 
           <ScrollArea className="flex-1 p-4">
             {/* Info Tab */}
-            <TabsContent value="info" className="mt-0 space-y-4">
+            <TabsContent value="info" className="mt-0 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
               <div className="mb-2">
                 <p className="text-xs font-medium text-muted-foreground mb-1.5">Description</p>
                 <div className="text-sm text-slate-700 bg-muted/30 p-3 rounded-md max-h-[250px] overflow-y-auto whitespace-pre-wrap custom-scrollbar">
@@ -164,6 +164,19 @@ export function TaskWorkspacePanel() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
+                <InfoRow
+                  icon={ListTree}
+                  label="Project"
+                  value={
+                    (task as any).projectName ||
+                    (task as any).project_name ||
+                    (task as any).projectTitle ||
+                    (typeof (task as any).project === "string"
+                      ? (task as any).project
+                      : (task as any).project?.name) ||
+                    "—"
+                  }
+                />
                 <InfoRow icon={ListTree} label="Task Type" value={task.type || "—"} />
                 <InfoRow icon={Monitor} label="Platform" value={task.platform || "—"} />
                 <InfoRow icon={Calendar} label="Start Date" value={task.startDate || "—"} />
@@ -174,25 +187,47 @@ export function TaskWorkspacePanel() {
                 <InfoRow icon={Flag} label="Effort (Actual)" value={`${task.actualEffort} ${task.effortUnit}`} />
               </div>
 
+              {(((task as any).blocking_dependencies && (task as any).blocking_dependencies.length > 0) || (task as any).dependency) && (
+                <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 space-y-1.5">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                    <span>🔗</span> Dependencies
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {((task as any).blocking_dependencies || []).map((dep: any) => (
+                      <Badge key={dep.id || dep} variant="outline" className="text-xs bg-background">
+                        #{dep.id || dep} {dep.title || ""}
+                      </Badge>
+                    ))}
+                    {(task as any).dependency && !(task as any).blocking_dependencies?.length && (
+                      <Badge variant="outline" className="text-xs bg-background">
+                        #{(task as any).dependency} {(task as any).dependency_title || ""}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <Separator />
 
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Created By</p>
-                <div className="flex items-center gap-2">
-                  <Avatar className="h-6 w-6"><AvatarFallback className="text-[8px] bg-primary/10 text-primary">{task.createdBy.initials}</AvatarFallback></Avatar>
-                  <span className="text-sm">{task.createdBy.name}</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Created By</p>
+                  <div className="flex items-center gap-2">
+                    <Avatar className="h-6 w-6"><AvatarFallback className="text-[8px] bg-primary/10 text-primary">{task.createdBy.initials}</AvatarFallback></Avatar>
+                    <span className="text-sm">{task.createdBy.name}</span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Assigned To</p>
-                <div className="flex flex-wrap gap-2">
-                  {(task.assignees || []).map((a, i) => (
-                    <div key={i} className="flex items-center gap-1.5 bg-muted/50 rounded-full px-2 py-1">
-                      <Avatar className="h-5 w-5"><AvatarFallback className="text-[7px] bg-primary/10 text-primary">{a.initials}</AvatarFallback></Avatar>
-                      <span className="text-xs">{a.name}</span>
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Assigned To</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(task.assignees || []).map((a, i) => (
+                      <div key={i} className="flex items-center gap-1.5 bg-muted/50 rounded-full px-2 py-1">
+                        <Avatar className="h-5 w-5"><AvatarFallback className="text-[7px] bg-primary/10 text-primary">{a.initials}</AvatarFallback></Avatar>
+                        <span className="text-xs">{a.name}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -219,7 +254,7 @@ export function TaskWorkspacePanel() {
             </TabsContent>
 
             {/* Chat Tab */}
-            <TabsContent value="chat" className="mt-0 space-y-3">
+            <TabsContent value="chat" className="mt-0 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
               {(task.chats || []).length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No messages yet. Start a conversation!</p>}
               {(task.chats || []).map(msg => (
                 <div key={msg.id} className="flex gap-2">
@@ -241,7 +276,7 @@ export function TaskWorkspacePanel() {
             </TabsContent>
 
             {/* Comments Tab */}
-            <TabsContent value="comments" className="mt-0 space-y-3">
+            <TabsContent value="comments" className="mt-0 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
               {(task.comments || []).length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No comments yet.</p>}
               {(task.comments || []).map(c => (
                 <div key={c.id} className="flex gap-2">
@@ -262,7 +297,7 @@ export function TaskWorkspacePanel() {
             </TabsContent>
 
             {/* Checklist Tab */}
-            <TabsContent value="checklist" className="mt-0 space-y-3">
+            <TabsContent value="checklist" className="mt-0 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
               {(task.checklist || []).length > 0 && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -283,7 +318,7 @@ export function TaskWorkspacePanel() {
             </TabsContent>
 
             {/* Subtasks Tab */}
-            <TabsContent value="subtasks" className="mt-0 space-y-3">
+            <TabsContent value="subtasks" className="mt-0 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
               {(task.subtasks || []).length > 0 && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
@@ -316,7 +351,7 @@ export function TaskWorkspacePanel() {
             </TabsContent>
 
             {/* Files Tab */}
-            <TabsContent value="files" className="mt-0 space-y-3">
+            <TabsContent value="files" className="mt-0 space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
               {(task.attachments || []).map(a_typed => {
                 const a: any = a_typed;
                 return (

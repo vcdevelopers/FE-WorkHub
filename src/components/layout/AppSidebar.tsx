@@ -80,6 +80,15 @@ const getNavGroups = (portalType: PortalType) => {
       ],
     },
     {
+      label: "HRMS",
+      items: [
+        { title: "Attendance", url: "/hr/attendance", icon: CalendarDays },
+        { title: "Regularization", url: "/hr/regularization", icon: CheckSquare },
+        { title: "Leave Requests", url: "/hr/leaves", icon: FileText },
+        { title: "Salary Slips", url: "/hr/payslips", icon: FileText },
+      ],
+    },
+    {
       label: "Collaboration",
       items: [
         { title: "Team Chat", url: "/collaboration/chat", icon: MessageSquare },
@@ -179,8 +188,8 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r-0">
-      <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2.5">
+      <SidebarHeader className={cn(collapsed ? "p-1.5 flex items-center justify-center" : "p-4")}>
+        <div className={cn("flex items-center", collapsed ? "justify-center" : "gap-2.5")}>
           {branding?.logo ? (
             <img 
               src={branding.logo} 

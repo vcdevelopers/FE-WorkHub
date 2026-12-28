@@ -103,6 +103,7 @@ export default function UsersRoles() {
         can_manage_users: newRole.canManageUsers,
         can_approve: newRole.canApprove,
         cross_department_access: newRole.crossDept,
+        default_working_hours: Number((newRole as any).defaultWorkingHours || 8),
         status: newRole.status
       };
 
@@ -153,6 +154,12 @@ export default function UsersRoles() {
         formData.append("manager", "");
       }
       if (newUser.skills) formData.append("skills", newUser.skills);
+      if ((newUser as any).monthly_salary !== undefined && (newUser as any).monthly_salary !== "") {
+        formData.append("monthly_salary", String((newUser as any).monthly_salary));
+      }
+      if ((newUser as any).daily_working_hours !== undefined && (newUser as any).daily_working_hours !== "") {
+        formData.append("daily_working_hours", String((newUser as any).daily_working_hours));
+      }
       if (newUser.photo) formData.append("photo", newUser.photo);
       if (newUser.remove_photo) formData.append("remove_photo", "true");
 
@@ -241,8 +248,10 @@ export default function UsersRoles() {
     setEditUserId(u.id);
     setNewUser({
       name: u.name || '', email: u.email || '', dept: u.dept || '', role: u.role || '', status: u.status === 'Active',
-      phone: u.phone || '', location: u.location || '', dob: u.dob || '', manager: u.manager_id || 'none', skills: u.skills || '', photo: null, photo_url: u.photo_url || '', remove_photo: false
-    });
+      phone: u.phone || '', location: u.location || '', dob: u.dob || '', manager: u.manager_id || 'none', skills: u.skills || '', photo: null, photo_url: u.photo_url || '', remove_photo: false,
+      monthly_salary: u.monthly_salary ? String(u.monthly_salary) : '',
+      daily_working_hours: u.daily_working_hours ? String(u.daily_working_hours) : '8'
+    } as any);
     setIsUserModalOpen(true);
   };
 
@@ -396,7 +405,7 @@ export default function UsersRoles() {
                       <Label>Profile Photo</Label>
                       {newUser.photo_url && !newUser.photo && !newUser.remove_photo && (
                         <div className="mb-2 flex items-center gap-4">
-                          <img src={newUser.photo_url} alt="Current Profile" className="h-16 w-16 rounded-full object-cover border" />
+                          <img src={newUser.photo_url.startsWith("http") || newUser.photo_url.startsWith("data:") || newUser.photo_url.startsWith("blob:") ? newUser.photo_url : `${API_BASE.replace(/\/api\/?$/, "")}${newUser.photo_url.startsWith("/") ? "" : "/"}${newUser.photo_url}`} alt="Current Profile" className="h-16 w-16 rounded-full object-cover border" />
                           <Button variant="outline" size="sm" onClick={() => setNewUser({ ...newUser, remove_photo: true, photo: null })} className="text-xs text-destructive hover:text-destructive">Remove Photo</Button>
                         </div>
                       )}
@@ -426,7 +435,18 @@ export default function UsersRoles() {
                     </div>
                     <div className="space-y-2">
                       <Label>Role</Label>
-                      <Select value={newUser.role} onValueChange={v => setNewUser({ ...newUser, role: v })}>
+                      <Select
+                        value={newUser.role}
+                        onValueChange={(v) => {
+                          const matchedRole = roles.find((r) => r.name === v);
+                          const roleHours = matchedRole?.default_working_hours ?? 8;
+                          setNewUser({
+                            ...newUser,
+                            role: v,
+                            daily_working_hours: (newUser as any).daily_working_hours || String(roleHours),
+                          } as any);
+                        }}
+                      >
                         <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>
                         <SelectContent>
                           {roles.map(r => (
@@ -447,6 +467,28 @@ export default function UsersRoles() {
                           ))}
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Monthly CTC (Salary)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        value={(newUser as any).monthly_salary || ""}
+                        onChange={(e) => setNewUser({ ...newUser, monthly_salary: e.target.value } as any)}
+                        placeholder="e.g., 80000"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Daily Working Hours</Label>
+                      <Input
+                        type="number"
+                        min="1"
+                        max="24"
+                        step="0.5"
+                        value={(newUser as any).daily_working_hours || "8"}
+                        onChange={(e) => setNewUser({ ...newUser, daily_working_hours: e.target.value } as any)}
+                        placeholder="Default: 8 hrs/day"
+                      />
                     </div>
                   </div>
                 </div>

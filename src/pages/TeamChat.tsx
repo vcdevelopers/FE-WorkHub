@@ -632,17 +632,17 @@ export default function TeamChat() {
         </ScrollArea>
 
         {/* Message Input */}
-        <div className="p-3 border-t border-border">
-          <div className="flex items-center gap-2">
+        <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm">
+          <div className="flex items-center gap-2.5 rounded-2xl border bg-muted/30 px-2.5 py-1.5 shadow-xs focus-within:ring-2 focus-within:ring-primary/25 focus-within:border-primary/40 transition-all duration-200">
             <label className="cursor-pointer">
-              <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" asChild>
-                <span><Paperclip className="h-4 w-4" /></span>
+              <Button size="icon" variant="ghost" className="h-10 w-10 rounded-xl shrink-0 hover:bg-muted hover:scale-105 active:scale-95 transition-all" asChild>
+                <span><Paperclip className="h-5 w-5" /></span>
               </Button>
               <input type="file" className="hidden" onChange={(e) => setFileAttachment(e.target.files?.[0] || null)} />
             </label>
             <Input 
               placeholder={fileAttachment ? `File: ${fileAttachment.name}` : `Message ${channel.display_name || channel.name}...`}
-              className="h-9 text-sm" 
+              className="h-11 text-sm border-0 bg-transparent shadow-none focus-visible:ring-0 px-2" 
               value={message}
               onChange={(e) => {
                 setMessage(e.target.value);
@@ -655,8 +655,8 @@ export default function TeamChat() {
             />
             <Popover>
               <PopoverTrigger asChild>
-                <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0">
-                  <Smile className="h-4 w-4" />
+                <Button size="icon" variant="ghost" className="h-10 w-10 rounded-xl shrink-0 hover:bg-muted hover:scale-105 active:scale-95 transition-all">
+                  <Smile className="h-5 w-5" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-64 p-2 bg-white" side="top">
@@ -669,9 +669,9 @@ export default function TeamChat() {
                 </div>
               </PopoverContent>
             </Popover>
-            <Button onClick={handleSendMessage} size="icon" className="h-8 w-8 shrink-0 gradient-primary text-primary-foreground">
-              <Send className="h-4 w-4" />
-              </Button>
+            <Button onClick={handleSendMessage} size="icon" className="h-10 w-10 rounded-xl shrink-0 gradient-primary text-primary-foreground shadow-md hover:scale-105 active:scale-95 transition-all">
+              <Send className="h-5 w-5" />
+            </Button>
             </div>
              {/* Typing Indicator */}
           <div className="max-w-4xl mx-auto mt-2 h-4 px-2">

@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { useLocation } from "react-router-dom";
@@ -78,6 +79,8 @@ export default function MyDay() {
   const [showCreate, setShowCreate] = useState(false);
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [meetingsOpen, setMeetingsOpen] = useState(false);
+  const [birthdaysOpen, setBirthdaysOpen] = useState(false);
   const [filterPriority, setFilterPriority] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterAssignee, setFilterAssignee] = useState("all");
@@ -173,7 +176,7 @@ export default function MyDay() {
         fetchTasks({
           search: searchQuery,
           priority: filterPriority,
-          status: filterStatus,
+          status: filterStatus === "delayed" ? "all" : filterStatus,
           assignee: filterAssignee,
           creator: filterCreator,
           is_delayed: filterDelayed,
@@ -205,6 +208,13 @@ export default function MyDay() {
       if (filterStatus === "in-progress") return s === "in-progress" || s === "in_progress";
       if (filterStatus === "todo") return s === "todo" || s === "pending" || s === "open";
       if (filterStatus === "blocked") return s === "blocked" || s === "delayed" || s === "on_hold";
+      if (filterStatus === "delayed") {
+        const d = t.dueDate || t.due_date;
+        if (!d || ["done", "completed", "cancelled"].includes(s)) return false;
+        const m = String(d).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        const dt = m ? new Date(`${m[3]}-${m[2]}-${m[1]}`) : new Date(d);
+        return !isNaN(dt.getTime()) && dt <= new Date(Date.now() + 86400000);
+      }
       return s === filterStatus;
     });
 
@@ -220,6 +230,13 @@ export default function MyDay() {
       if (filterStatus === "in-progress") return s === "in-progress" || s === "in_progress";
       if (filterStatus === "todo") return s === "todo" || s === "pending" || s === "open";
       if (filterStatus === "blocked") return s === "blocked" || s === "delayed" || s === "on_hold";
+      if (filterStatus === "delayed") {
+        const d = t.dueDate || t.due_date;
+        if (!d || ["done", "completed", "cancelled"].includes(s)) return false;
+        const m = String(d).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        const dt = m ? new Date(`${m[3]}-${m[2]}-${m[1]}`) : new Date(d);
+        return !isNaN(dt.getTime()) && dt <= new Date(Date.now() + 86400000);
+      }
       return s === filterStatus;
     });
   }, [tasks, filterStatus]);
@@ -270,6 +287,7 @@ export default function MyDay() {
     const nextStatus = filterStatus === status ? "all" : status;
     setViewMode(isSiteAdmin ? "team_tasks" : "my_tasks");
     setFilterStatus(nextStatus);
+    fetchTasks({ status: nextStatus === "all" || nextStatus === "delayed" ? undefined : nextStatus });
     if (isSiteAdmin) {
       setFilterAssignee(adminFilterAssignedTo);
       setFilterCreator(adminFilterCreatedBy);
@@ -298,9 +316,6 @@ export default function MyDay() {
           <p className="text-muted-foreground mt-1.5 text-sm font-medium">{dayName}, {dateStr}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="icon" className="hidden lg:flex rounded-full h-9 w-9 bg-white shadow-sm border-slate-200 text-slate-600 hover:text-slate-900" onClick={() => setIsSidebarOpen(!isSidebarOpen)} title={isSidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}>
-            {isSidebarOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
-          </Button>
           <Button className="gradient-primary text-primary-foreground gap-1.5 rounded-full px-5" onClick={() => { setEditTask(null); setShowCreate(true); }}>
             <Plus className="h-4 w-4" /> Create Task
           </Button>
@@ -308,7 +323,32 @@ export default function MyDay() {
       </div>
 
       <div className="space-y-4 mb-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setMeetingsOpen(true)}
+            title="Meetings Today"
+            className="h-9 px-3 gap-1.5 rounded-xl border-border/70 bg-card shadow-sm hover:border-primary/40"
+          >
+            <Video className="h-4 w-4 text-primary" />
+            <span className="text-xs font-medium">{meetings.length}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setBirthdaysOpen(true)}
+            title="Upcoming Birthdays"
+            className="h-9 px-3 gap-1.5 rounded-xl border-border/70 bg-card shadow-sm hover:border-amber-500/40"
+          >
+            <PartyPopper className="h-4 w-4 text-amber-500" />
+            <span className="text-xs font-medium">{birthdays.length}</span>
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <Card className={`border-0 bg-gradient-to-br from-slate-50 to-slate-100/80 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-200 transform hover:-translate-y-0.5 cursor-pointer overflow-hidden relative group ${filterStatus === 'all' ? 'ring-2 ring-slate-700/80 shadow-md scale-[1.01]' : 'opacity-90 hover:opacity-100'}`} onClick={() => handleCardClick("all")}>
             <div className="absolute inset-0 bg-gradient-to-r from-slate-800/0 via-slate-800/5 to-slate-800/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
             <CardContent className="p-5 relative z-10">
@@ -335,6 +375,21 @@ export default function MyDay() {
             <CardContent className="p-5 relative z-10">
               <p className="text-sm font-semibold text-orange-600 uppercase tracking-wider">Open</p>
               <p className="text-3xl font-black text-orange-700 mt-2 tracking-tight">{displayOpen}</p>
+            </CardContent>
+          </Card>
+          <Card className={`border-0 bg-gradient-to-br from-rose-50 to-rose-100/80 shadow-[0_2px_10px_-3px_rgba(244,63,94,0.1)] hover:shadow-[0_8px_30px_rgba(244,63,94,0.2)] transition-all duration-200 transform hover:-translate-y-0.5 cursor-pointer overflow-hidden relative group ${filterStatus === 'delayed' ? 'ring-2 ring-rose-500 shadow-md scale-[1.01]' : 'opacity-90 hover:opacity-100'}`} onClick={() => handleCardClick("delayed")}>
+            <div className="absolute inset-0 bg-gradient-to-r from-rose-500/0 via-rose-500/10 to-rose-500/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
+            <CardContent className="p-5 relative z-10">
+              <p className="text-sm font-semibold text-rose-600 uppercase tracking-wider">Delayed / At-Risk</p>
+              <p className="text-3xl font-black text-rose-700 mt-2 tracking-tight">
+                {tasks.filter((t: any) => {
+                  const d = t.dueDate || t.due_date;
+                  if (!d || ["done", "completed", "cancelled"].includes((t.status || "").toLowerCase())) return false;
+                  const m = String(d).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+                  const dt = m ? new Date(`${m[3]}-${m[2]}-${m[1]}`) : new Date(d);
+                  return !isNaN(dt.getTime()) && dt <= new Date(Date.now() + 86400000);
+                }).length}
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -406,8 +461,8 @@ export default function MyDay() {
         )}
       </div>
 
-      <div className={`grid grid-cols-1 ${isSidebarOpen ? "lg:grid-cols-3" : "lg:grid-cols-1"} gap-6 relative transition-all duration-300`}>
-        <div className={`${isSidebarOpen ? "lg:col-span-2" : "lg:col-span-1"} space-y-4 transition-all duration-300`}>
+      <div className="grid grid-cols-1 gap-6 relative transition-all duration-300">
+        <div className="space-y-4 transition-all duration-300">
           {/* Quick Add */}
           <Card className="shadow-card">
             <CardContent className="p-3">
@@ -464,11 +519,6 @@ export default function MyDay() {
                 <SelectItem value="blocked">Blocked</SelectItem>
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2 px-1">
-              <div className="hidden sm:block w-px h-5 bg-slate-200 mx-1"></div>
-              <Checkbox id="delayed-filter" checked={filterDelayed} onCheckedChange={(c) => setFilterDelayed(!!c)} />
-              <label htmlFor="delayed-filter" className="text-xs font-semibold text-slate-500 cursor-pointer">Delayed</label>
-            </div>
             {isSiteAdmin && viewMode === 'team_tasks' && (
               <>
                 <Select value={filterAssignee} onValueChange={setFilterAssignee}>
@@ -505,24 +555,6 @@ export default function MyDay() {
                         selected={filterStartDate ? new Date(filterStartDate) : undefined}
                         onSelect={(d) => setFilterStartDate(d ? format(d, "yyyy-MM-dd") : "")}
                         initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <span className="text-xs text-muted-foreground font-medium px-1">to</span>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className={`h-8 text-xs px-2.5 w-[130px] justify-start text-left font-normal ${!filterEndDate && "text-muted-foreground"}`}>
-                        <Calendar className="mr-2 h-3.5 w-3.5 shrink-0" />
-                        {filterEndDate ? format(new Date(filterEndDate), "MMM d, yyyy") : <span>End date</span>}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <CalendarComponent
-                        mode="single"
-                        selected={filterEndDate ? new Date(filterEndDate) : undefined}
-                        onSelect={(d) => setFilterEndDate(d ? format(d, "yyyy-MM-dd") : "")}
-                        initialFocus
-                        disabled={(date) => filterStartDate ? date < new Date(filterStartDate) : false}
                       />
                     </PopoverContent>
                   </Popover>
@@ -766,7 +798,7 @@ export default function MyDay() {
           </Card>
         </div>
 
-        {isSidebarOpen && (
+        {false && isSidebarOpen && (
           <div className="space-y-4 animate-in fade-in slide-in-from-right-4 duration-300">
             {/* Mini Calendar */}
           <Card className="shadow-card">
@@ -831,29 +863,6 @@ export default function MyDay() {
             </CardContent>
           </Card>
 
-          {/* Task Summary */}
-          <Card className="shadow-card">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold">Task Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {[
-                { label: "Yet to Start", count: statusCounts.todo, color: "bg-muted" },
-                { label: "In Progress", count: statusCounts.inProgress, color: "bg-primary" },
-                { label: "Blocked", count: statusCounts.blocked, color: "bg-destructive" },
-                { label: "Done", count: statusCounts.done, color: "bg-success" },
-              ].map(s => (
-                <div key={s.label} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                     <div className={`h-2 w-2 rounded-full ${s.color}`} />
-                    <span className="text-muted-foreground">{s.label}</span>
-                  </div>
-                  <span className="font-semibold">{s.count}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
           {/* Upcoming Birthdays */}
           <Card className="shadow-card overflow-hidden">
             <CardHeader className="pb-2 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-b border-amber-500/20">
@@ -893,6 +902,50 @@ export default function MyDay() {
 
       <ErrorBoundary><TaskCreateDialog open={showCreate} onOpenChange={setShowCreate} editTask={editTask} /></ErrorBoundary>
       <TaskWorkspacePanel />
+
+      <Dialog open={meetingsOpen} onOpenChange={setMeetingsOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Video className="h-4 w-4 text-primary" /> Meetings Today
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-2 max-h-80 overflow-y-auto">
+            {meetings.length > 0 ? (
+              meetings.map((m) => (
+                <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-xs">
+                  <span className="font-medium">{m.title}</span>
+                  <span className="text-muted-foreground">{m.time}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-6">No meetings for today.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={birthdaysOpen} onOpenChange={setBirthdaysOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-amber-600">
+              <PartyPopper className="h-4 w-4" /> Upcoming Birthdays
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-2 max-h-80 overflow-y-auto">
+            {birthdays.length > 0 ? (
+              birthdays.map((b) => (
+                <div key={b.id} className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-xs">
+                  <span className="font-medium">{b.name}</span>
+                  <span className="text-muted-foreground">{b.date || "Upcoming"}</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-6">No upcoming birthdays.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

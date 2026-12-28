@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/toaster";
+import HRPortal from "./pages/HRPortal";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -96,6 +97,10 @@ export const APP_ROUTES = [
 
   // Services
   // { id: "hr-requests", path: "/hr/requests", title: "HR Requests", category: "Services" },
+  { id: "hr-attendance", path: "/hr/attendance", title: "Attendance", category: "HRMS" },
+  { id: "hr-regularization", path: "/hr/regularization", title: "Regularization", category: "HRMS" },
+  { id: "hr-leaves", path: "/hr/leaves", title: "Leave Requests", category: "HRMS" },
+  { id: "hr-payslips", path: "/hr/payslips", title: "Salary Slips", category: "HRMS" },
   { id: "employee-directory", path: "/hr/directory", title: "Directory", category: "Services" },
   { id: "recognition", path: "/hr/recognition", title: "Recognition", category: "Services" },
   { id: "company-policies", path: "/hr/policies", title: "Policies", category: "Services" },
@@ -160,6 +165,11 @@ const App = () => (
               <Route path="/tasks/projects" element={<ProtectedRoute route="/tasks/projects"><Projects /></ProtectedRoute>} />
               <Route path="/tasks/projects/:id" element={<ProtectedRoute route="/tasks/projects"><ProjectDetails /></ProtectedRoute>} />
               <Route path="/tasks/timeline" element={<ProtectedRoute route="/tasks/timeline"><Timeline /></ProtectedRoute>} />
+              <Route path="/hr" element={<ProtectedRoute><HRPortal defaultTab="attendance" /></ProtectedRoute>} />
+              <Route path="/hr/attendance" element={<ProtectedRoute><HRPortal defaultTab="attendance" /></ProtectedRoute>} />
+              <Route path="/hr/regularization" element={<ProtectedRoute><HRPortal defaultTab="regularization" /></ProtectedRoute>} />
+              <Route path="/hr/leaves" element={<ProtectedRoute><HRPortal defaultTab="leaves" /></ProtectedRoute>} />
+              <Route path="/hr/payslips" element={<ProtectedRoute><HRPortal defaultTab="payslips" /></ProtectedRoute>} />
               <Route path="/tasks/resources" element={<ProtectedRoute route="/tasks/resources"><ResourcePlanning /></ProtectedRoute>} />
               <Route path="/tasks/templates" element={<ProtectedRoute route="/tasks/templates"><TemplateMarketplace /></ProtectedRoute>} />
               

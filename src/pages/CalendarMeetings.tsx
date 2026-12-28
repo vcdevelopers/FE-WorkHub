@@ -62,6 +62,7 @@ export default function CalendarMeetings() {
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [dayListModal, setDayListModal] = useState<{ title: string; items: any[]; kind: "task" | "meeting" } | null>(null);
   const [attendeeInput, setAttendeeInput] = useState("");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [employees, setEmployees] = useState<{ id: number, name: string, email: string }[]>([]);
@@ -497,29 +498,62 @@ export default function CalendarMeetings() {
                       )}>{day}</span>
                     </div>
                     <div className="space-y-1.5 w-full flex-1 overflow-y-auto custom-scrollbar pr-0.5 z-10">
-                      {dayEvents.slice(0, 3).map((ev) => (
-                        <div 
-                          key={ev.id} 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const isTask = ev.type === "task" || (ev.id && ev.id.startsWith("task_"));
-                            if (isTask) {
-                              const realId = ev.id.startsWith("task_") ? ev.id.split("_")[1] : ev.id;
-                              const fullTask = tasks.find(t => t.id.toString() === realId.toString());
-                              if (fullTask) {
-                                setSelectedTask(fullTask);
-                                return;
-                              }
-                            }
-                            setSelectedEvent(ev);
-                          }} 
-                          className={cn("text-[10px] px-2 py-1.5 rounded-lg truncate text-left shadow-xs hover:shadow-md transition-all cursor-pointer font-medium leading-tight flex flex-col gap-0.5 border border-slate-200/60 dark:border-slate-700/60", getEventStyles(ev.color))}
-                        >
-                          <span className="truncate">{ev.title}</span>
-                          <span className="text-[9px] opacity-80 font-normal">{ev.time}</span>
-                        </div>
-                      ))}
-                      {dayEvents.length > 3 && <div className="text-[10px] text-muted-foreground text-center font-medium py-1 hover:text-foreground transition-colors bg-background/50 rounded-lg">+{dayEvents.length - 3} more</div>}
+                      {(() => {
+                        const dayTasks = dayEvents.filter(
+                          (ev) => ev.type === "task" || (ev.id && String(ev.id).startsWith("task_"))
+                        );
+                        const dayMeetings = dayEvents.filter(
+                          (ev) => !(ev.type === "task" || (ev.id && String(ev.id).startsWith("task_")))
+                        );
+                        return (
+                          <>
+                            {dayTasks.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDayListModal({
+                                    title: `Tasks (${dayTasks.length})`,
+                                    items: dayTasks,
+                                    kind: "task",
+                                  });
+                                }}
+                                className="w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-slate-900 dark:text-slate-100 text-[11px] font-semibold transition-all cursor-pointer"
+                              >
+                                <span className="flex items-center gap-1.5 truncate">
+                                  <span>📋</span>
+                                  <span>Tasks</span>
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                                  {dayTasks.length}
+                                </span>
+                              </button>
+                            )}
+                            {dayMeetings.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDayListModal({
+                                    title: `Meetings (${dayMeetings.length})`,
+                                    items: dayMeetings,
+                                    kind: "meeting",
+                                  });
+                                }}
+                                className="w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-slate-900 dark:text-slate-100 text-[11px] font-semibold transition-all cursor-pointer"
+                              >
+                                <span className="flex items-center gap-1.5 truncate">
+                                  <span>🎥</span>
+                                  <span>Meetings</span>
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                                  {dayMeetings.length}
+                                </span>
+                              </button>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 );
@@ -569,12 +603,40 @@ export default function CalendarMeetings() {
 
                     return (
                       <div key={`${hour}-${di}`} onClick={() => { setForm({ ...form, startTime: `${hour.toString().padStart(2, '0')}:00` }); openAddEvent(cellDate); }} className="h-16 border-r border-b border-slate-200 dark:border-slate-800 relative p-0.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition-colors bg-card/50">
-                        {hourEvents.map((ev) => (
-                          <div key={ev.id} onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }} className={cn("text-[10px] px-2 py-1 rounded-md leading-tight absolute inset-x-0.5 shadow-sm hover:shadow-md transition-all z-10 cursor-pointer flex flex-col justify-center", getEventStyles(ev.color))}>
-                            <p className="font-semibold truncate">{ev.title}</p>
-                            <p className="opacity-80 text-[9px]">{ev.time}</p>
-                          </div>
-                        ))}
+                        {(() => {
+                          const hTasks = hourEvents.filter((ev) => ev.type === "task" || (ev.id && String(ev.id).startsWith("task_")));
+                          const hMeetings = hourEvents.filter((ev) => !(ev.type === "task" || (ev.id && String(ev.id).startsWith("task_"))));
+                          return (
+                            <div className="flex flex-col gap-0.5">
+                              {hTasks.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDayListModal({ title: `Tasks (${hTasks.length})`, items: hTasks, kind: "task" });
+                                  }}
+                                  className="w-full flex items-center justify-between px-1.5 py-0.5 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-slate-900 dark:text-slate-100 text-[10px] font-semibold"
+                                >
+                                  <span>📋 Tasks</span>
+                                  <span className="px-1 rounded-full bg-indigo-600 text-white text-[9px]">{hTasks.length}</span>
+                                </button>
+                              )}
+                              {hMeetings.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDayListModal({ title: `Meetings (${hMeetings.length})`, items: hMeetings, kind: "meeting" });
+                                  }}
+                                  className="w-full flex items-center justify-between px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-slate-900 dark:text-slate-100 text-[10px] font-semibold"
+                                >
+                                  <span>🎥 Meetings</span>
+                                  <span className="px-1 rounded-full bg-emerald-600 text-white text-[9px]">{hMeetings.length}</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}
@@ -617,24 +679,41 @@ export default function CalendarMeetings() {
                         <div className="border-r border-slate-200 dark:border-slate-800 p-3 text-right bg-card">
                           <span className="text-[11px] font-medium text-muted-foreground">{hour > 12 ? hour - 12 : hour} {hour >= 12 ? "PM" : "AM"}</span>
                         </div>
-                        <div className="relative p-2 bg-card/50">
-                          {hourEvents.map((ev, i) => (
-                            <div key={ev.id} onClick={(e) => { e.stopPropagation(); setSelectedEvent(ev); }} className={cn("text-xs p-2 rounded-md shadow-sm hover:shadow-md transition-all cursor-pointer mb-1 w-full sm:w-[80%] flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-slate-200/60 dark:border-slate-700/60", getEventStyles(ev.color))} style={{ marginTop: i > 0 ? '4px' : '0' }}>
-                              <div className="flex flex-col gap-0.5">
-                                <span className="font-semibold">{ev.title}</span>
-                                <span className="text-[10px] opacity-80 flex items-center gap-1"><Clock className="h-2.5 w-2.5" /> {ev.time} - {ev.duration}</span>
-                              </div>
-                              {ev.attendees && ev.attendees.length > 0 && (
-                                <div className="flex -space-x-1.5 hidden sm:flex">
-                                  {ev.attendees.slice(0, 3).map((att, i) => (
-                                    <Avatar key={i} className="h-5 w-5 border-2 border-background ring-1 ring-border/20">
-                                      <AvatarFallback className="text-[8px] bg-primary/20 text-primary font-medium">{att.initials}</AvatarFallback>
-                                    </Avatar>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                        <div className="relative p-2 bg-card/50 flex flex-wrap gap-2 items-start">
+                          {(() => {
+                            const hTasks = hourEvents.filter((ev) => ev.type === "task" || (ev.id && String(ev.id).startsWith("task_")));
+                            const hMeetings = hourEvents.filter((ev) => !(ev.type === "task" || (ev.id && String(ev.id).startsWith("task_"))));
+                            return (
+                              <>
+                                {hTasks.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setDayListModal({ title: `Tasks (${hTasks.length})`, items: hTasks, kind: "task" });
+                                    }}
+                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                                  >
+                                    <span>📋 Tasks</span>
+                                    <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">{hTasks.length}</span>
+                                  </button>
+                                )}
+                                {hMeetings.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setDayListModal({ title: `Meetings (${hMeetings.length})`, items: hMeetings, kind: "meeting" });
+                                    }}
+                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-slate-900 dark:text-slate-100 text-xs font-semibold"
+                                  >
+                                    <span>🎥 Meetings</span>
+                                    <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">{hMeetings.length}</span>
+                                  </button>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
                     );
@@ -1161,6 +1240,43 @@ export default function CalendarMeetings() {
               <Button onClick={() => window.open(selectedEvent.location, "_blank")}>Join Meeting</Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!dayListModal} onOpenChange={(open) => !open && setDayListModal(null)}>
+        <DialogContent className="max-w-lg max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-slate-900 dark:text-slate-100">
+              {dayListModal?.title}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 overflow-y-auto py-2 pr-1">
+            {dayListModal?.items.map((ev) => (
+              <div
+                key={ev.id}
+                onClick={() => {
+                  const kind = dayListModal.kind;
+                  setDayListModal(null);
+                  if (kind === "task") {
+                    const realId = ev.id && String(ev.id).startsWith("task_") ? String(ev.id).split("_")[1] : ev.id;
+                    const fullTask = tasks.find((t) => t.id.toString() === String(realId));
+                    if (fullTask) {
+                      setSelectedTask(fullTask);
+                      return;
+                    }
+                  }
+                  setSelectedEvent(ev);
+                }}
+                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-all"
+              >
+                <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                  {ev.title}
+                </span>
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                  {ev.time}
+                </span>
+              </div>
+            ))}
+          </div>
         </DialogContent>
       </Dialog>
       <TaskWorkspacePanel />
