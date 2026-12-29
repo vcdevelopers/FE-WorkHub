@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -361,10 +361,10 @@ export default function TeamChat() {
     <div className="h-[calc(100vh-8rem)] flex animate-fade-in">
       {/* Channel List */}
       <div className={cn(
-        "w-72 shrink-0 border-r border-border/60 bg-card/40 backdrop-blur-xl flex flex-col shadow-[1px_0_10px_rgba(0,0,0,0.02)] z-10",
+        "w-72 shrink-0 border-r border-slate-300 dark:border-slate-700 bg-card/40 backdrop-blur-xl flex flex-col shadow-[1px_0_10px_rgba(0,0,0,0.02)] z-10",
         showChannels ? "block" : "hidden md:flex"
       )}>
-        <div className="p-4 border-b border-border/40">
+        <div className="p-4 border-b border-slate-300 dark:border-slate-700">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
               <MessageCircle className="h-5 w-5 text-primary" /> Messages
@@ -409,6 +409,7 @@ export default function TeamChat() {
                   >
                     <div className="relative">
                       <Avatar className="h-6 w-6">
+                        {(ch as any).avatar && <AvatarImage src={(ch as any).avatar} alt={ch.display_name || ch.name} className="object-cover" />}
                         <AvatarFallback className={cn("text-[10px] font-bold", activeChannel === ch.id ? "bg-primary text-primary-foreground" : "bg-muted-foreground/20 text-muted-foreground group-hover:text-foreground")}>
                           {ch.display_name?.substring(0,2).toUpperCase() || "DM"}
                         </AvatarFallback>
@@ -481,7 +482,7 @@ export default function TeamChat() {
       {/* Chat Area */}
       <div className="flex-1 flex flex-col bg-background/95 backdrop-blur-sm rounded-r-lg shadow-[-4px_0_15px_rgba(0,0,0,0.01)] z-0 relative">
         {/* Channel Header */}
-        <div className="px-5 py-4 border-b border-border/40 flex items-center gap-4 bg-card/30">
+        <div className="px-5 py-4 border-b border-slate-300 dark:border-slate-700 flex items-center gap-4 bg-card/30">
           <button className="md:hidden p-2 -ml-2 rounded-md hover:bg-muted/60 text-muted-foreground" onClick={() => setShowChannels(true)}>
             <MessageCircle className="h-5 w-5" />
           </button>
@@ -561,6 +562,7 @@ export default function TeamChat() {
               return (
               <div key={msg.id} className={cn("flex items-start gap-3 group", isCurrentUser ? "flex-row-reverse" : "")}>
                 <Avatar className="h-8 w-8 shrink-0">
+                  {(msg as any).avatar && <AvatarImage src={(msg as any).avatar} alt={msg.user} className="object-cover" />}
                   <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
                     {msg.initials}
                   </AvatarFallback>
@@ -632,7 +634,7 @@ export default function TeamChat() {
         </ScrollArea>
 
         {/* Message Input */}
-        <div className="p-4 border-t border-border bg-background/80 backdrop-blur-sm">
+        <div className="p-4 border-t border-slate-300 dark:border-slate-700 bg-background/80 backdrop-blur-sm">
           <div className="flex items-center gap-2.5 rounded-2xl border bg-muted/30 px-2.5 py-1.5 shadow-xs focus-within:ring-2 focus-within:ring-primary/25 focus-within:border-primary/40 transition-all duration-200">
             <label className="cursor-pointer">
               <Button size="icon" variant="ghost" className="h-10 w-10 rounded-xl shrink-0 hover:bg-muted hover:scale-105 active:scale-95 transition-all" asChild>

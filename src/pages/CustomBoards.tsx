@@ -134,6 +134,11 @@ export default function CustomBoards() {
 
   // Add column state
   const [isAddingColumn, setIsAddingColumn] = useState(false);
+  const [personalTaskOpen, setPersonalTaskOpen] = useState(false);
+  const [personalTaskColId, setPersonalTaskColId] = useState<number | null>(null);
+  const [personalTaskDesc, setPersonalTaskDesc] = useState("");
+  const [personalTaskPriority, setPersonalTaskPriority] = useState("P3");
+  const [personalTaskDueDate, setPersonalTaskDueDate] = useState("");
   const [newColumnTitle, setNewColumnTitle] = useState("");
 
   // Add card state
@@ -318,7 +323,7 @@ export default function CustomBoards() {
   };
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col animate-fade-in">
+    <div className="h-[calc(100vh-8rem)] flex flex-col animate-in fade-in slide-in-from-bottom-2 duration-500">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <div>
           <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
@@ -336,6 +341,21 @@ export default function CustomBoards() {
               </TabsList>
             </Tabs>
           )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              const firstCol = activeBoard?.columns?.[0]?.id ?? null;
+              setPersonalTaskColId(firstCol);
+              setNewCardTitle("");
+              setPersonalTaskDesc("");
+              setPersonalTaskPriority("P3");
+              setPersonalTaskDueDate("");
+              setPersonalTaskOpen(true);
+            }}
+            className="gap-1.5"
+          >
+            <Plus className="h-4 w-4" /> Add Task
+          </Button>
           <Button onClick={() => setShowAddBoard(true)} className="gap-1.5"><Plus className="h-4 w-4"/> Add Board</Button>
         </div>
       </div>
@@ -355,7 +375,7 @@ export default function CustomBoards() {
         <>
           <Tabs value={activeBoardId} onValueChange={setActiveBoardId} className="mb-4">
             <TabsList className="flex flex-wrap h-auto bg-transparent border-b border-border rounded-none p-0 justify-start space-x-2">
-              {boards.map((b) => (
+              {boards.filter((b) => (b.title || b.name || "").toLowerCase() !== "my personalized tasks").map((b) => (
                 <TabsTrigger 
                   key={b.id} 
                   value={b.id.toString()} 
@@ -528,7 +548,14 @@ export default function CustomBoards() {
                       <Button 
                         variant="ghost" 
                         className="w-full justify-start text-[11px] text-muted-foreground h-7 px-1.5 hover:text-primary hover:bg-primary/5 transition-colors" 
-                        onClick={() => { setAddingCardColumnId(col.id); setNewCardTitle(""); }}
+                        onClick={() => {
+                          setPersonalTaskColId(col.id);
+                          setNewCardTitle("");
+                          setPersonalTaskDesc("");
+                          setPersonalTaskPriority("P3");
+                          setPersonalTaskDueDate("");
+                          setPersonalTaskOpen(true);
+                        }}
                       >
                         <Plus className="h-3.5 w-3.5 mr-1" /> Add task
                       </Button>
@@ -640,6 +667,88 @@ export default function CustomBoards() {
           isBoardCard={true}
         />
       )}
+      <Dialog open={personalTaskOpen} onOpenChange={setPersonalTaskOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Personal Task</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Task Title *</Label>
+              <Input
+                value={newCardTitle}
+                onChange={(e) => setNewCardTitle(e.target.value)}
+                placeholder="Enter task title..."
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Description</Label>
+              <Input
+                value={personalTaskDesc}
+                onChange={(e) => setPersonalTaskDesc(e.target.value)}
+                placeholder="Optional notes..."
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Priority</Label>
+                <select
+                  value={personalTaskPriority}
+                  onChange={(e) => setPersonalTaskPriority(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+                >
+                  <option value="P1">P1 Critical</option>
+                  <option value="P2">P2 High</option>
+                  <option value="P3">P3 Medium</option>
+                  <option value="P4">P4 Low</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Due Date</Label>
+                <Input
+                  type="date"
+                  value={personalTaskDueDate}
+                  onChange={(e) => setPersonalTaskDueDate(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+            {activeBoard?.columns?.length > 0 && (
+              <div className="space-y-1">
+                <Label className="text-xs font-medium">Column</Label>
+                <select
+                  value={personalTaskColId ?? ""}
+                  onChange={(e) => setPersonalTaskColId(Number(e.target.value))}
+                  className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+                >
+                  {activeBoard.columns.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setPersonalTaskOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!newCardTitle.trim() || !personalTaskColId}
+              onClick={async () => {
+                if (personalTaskColId) {
+                  await handleAddCard(personalTaskColId);
+                  setPersonalTaskOpen(false);
+                }
+              }}
+            >
+              Add Task
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

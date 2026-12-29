@@ -76,6 +76,7 @@ export const UserBrandingPreferencesCard: React.FC = () => {
         setTextSize(s);
         if (Array.isArray(d.status_preferences) && d.status_preferences.length > 0) {
           setStatuses(d.status_preferences);
+          localStorage.setItem("workhub_status_preferences", JSON.stringify(d.status_preferences));
         }
         applyToDOM(f, s);
       })
@@ -96,6 +97,8 @@ export const UserBrandingPreferencesCard: React.FC = () => {
       });
       if (res.ok) {
         applyToDOM(fontFamily, textSize);
+        localStorage.setItem("workhub_status_preferences", JSON.stringify(statuses));
+        window.dispatchEvent(new CustomEvent("workhub:status-prefs-updated"));
         toast.success("Personal UI & Status Scope preferences saved!");
       } else {
         toast.error("Failed to save preferences");

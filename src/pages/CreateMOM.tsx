@@ -28,6 +28,7 @@ export default function CreateMOM() {
   const [newStartTime, setNewStartTime] = useState('');
   const [newEndTime, setNewEndTime] = useState('');
   const [newMeetingType, setNewMeetingType] = useState('');
+  const [customMeetingType, setCustomMeetingType] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState(() => new URLSearchParams(window.location.search).get("project") || "");
   const [momProjects, setMomProjects] = useState<Array<{ id: number; name: string }>>([]);
 
@@ -196,7 +197,7 @@ export default function CreateMOM() {
           location: newLocation,
           start_time: newStartTime || null,
           end_time: newEndTime || null,
-          meeting_type: newMeetingType,
+          meeting_type: newMeetingType === 'custom' && customMeetingType.trim() ? customMeetingType.trim() : newMeetingType,
           project: selectedProjectId ? Number(selectedProjectId) : null,
           prepared_by: newPreparedBy,
           meeting_status: finalStatus,
@@ -401,6 +402,14 @@ export default function CreateMOM() {
                 <SelectItem value="custom">Custom</SelectItem>
               </SelectContent>
             </Select>
+            {newMeetingType === 'custom' && (
+              <Input
+                value={customMeetingType}
+                onChange={(e) => setCustomMeetingType(e.target.value)}
+                placeholder="Enter custom meeting type..."
+                className="border-slate-200 h-9 mt-1.5 text-xs"
+              />
+            )}
           </div>
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-700">Project (Optional)</Label>

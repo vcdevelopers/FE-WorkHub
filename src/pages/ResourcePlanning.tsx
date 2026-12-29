@@ -36,20 +36,22 @@ export default function ResourcePlanning() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Get this week's Mon-Fri dates
+  const [weekOffset, setWeekOffset] = useState(0);
+  const [cellTasksModal, setCellTasksModal] = useState<{ title: string; tasks: any[] } | null>(null);
   const weekDates = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const dayOfWeek = today.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     const monday = new Date(today);
-    monday.setDate(today.getDate() + diffToMonday);
+    monday.setDate(today.getDate() + diffToMonday + weekOffset * 7);
     
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
       return d;
     });
-  }, []);
+  }, [weekOffset]);
 
   const formattedDays = weekDates.map(d => `${d.toLocaleDateString('en-US', { weekday: 'short' })}, ${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })}`);
 
@@ -430,7 +432,25 @@ export default function ResourcePlanning() {
         </TabsContent>
 
         {/* Capacity Calendar */}
-        <TabsContent value="calendar" className="mt-4">
+        <TabsContent value="calendar" className="mt-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-muted-foreground">
+              {formattedDays[0]} – {formattedDays[6]}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setWeekOffset((w) => w - 1)}>
+                ← Previous Week
+              </Button>
+              {weekOffset !== 0 && (
+                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setWeekOffset(0)}>
+                  Current Week
+                </Button>
+              )}
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setWeekOffset((w) => w + 1)}>
+                Next Week →
+              </Button>
+            </div>
+          </div>
           <Card className="shadow-card overflow-hidden">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -490,12 +510,30 @@ export default function ResourcePlanning() {
                         });
 
                         return (
-                          <div key={di} className="flex-1 border-r p-1.5 relative group transition-colors hover:bg-muted/10">
-                            {dailyTasks.map(t => (
-                              <div key={t.id} className={`text-[9px] px-1.5 py-1 rounded mb-1 truncate border shadow-sm ${t.isUrgent ? "bg-destructive/10 text-destructive border-destructive/20 font-semibold" : "bg-primary/5 text-primary border-primary/20"}`} title={t.title}>
-                                📝 {t.title}
-                              </div>
-                            ))}
+                          <div key={di} className="flex-1 min-w-0 overflow-hidden border-r p-1.5 relative group transition-colors hover:bg-muted/10">
+                            {dailyTasks.length > 1 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCellTasksModal({
+                                    title: `${r.name} — ${formattedDays[di]} (${dailyTasks.length} Tasks)`,
+                                    tasks: dailyTasks,
+                                  })
+                                }
+                                className="w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-slate-900 dark:text-slate-100 text-[10px] font-semibold transition-all cursor-pointer"
+                              >
+                                <span>📋 Tasks</span>
+                                <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-bold">
+                                  {dailyTasks.length}
+                                </span>
+                              </button>
+                            ) : (
+                              dailyTasks.map(t => (
+                                <div key={t.id} className={`text-[9px] px-1.5 py-1 rounded mb-1 truncate border shadow-sm ${t.isUrgent ? "bg-destructive/10 text-destructive border-destructive/20 font-semibold" : "bg-primary/5 text-primary border-primary/20"}`} title={t.title}>
+                                  📝 {t.title}
+                                </div>
+                              ))
+                            )}
                             {dailyMeetings.map(m => {
                               const timeStr = m.start_time ? new Date(m.start_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
                               return (
@@ -601,6 +639,28 @@ export default function ResourcePlanning() {
             <Button variant="outline" onClick={() => setShowDeadlineModal(false)}>Cancel</Button>
             <Button className="gradient-primary" onClick={handleAdjustDeadline}>Save Changes</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!cellTasksModal} onOpenChange={(open) => !open && setCellTasksModal(null)}>
+        <DialogContent className="max-w-lg max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-base">{cellTasksModal?.title}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 max-h-80 overflow-y-auto py-2 pr-1">
+            {cellTasksModal?.tasks.map((t: any) => (
+              <div
+                key={t.id}
+                className="flex items-center justify-between gap-3 p-2.5 rounded-lg border bg-card text-xs"
+              >
+                <span className="font-medium truncate">
+                  #{t.id} {t.title}
+                </span>
+                <Badge variant="secondary" className="text-[10px] capitalize shrink-0">
+                  {(t.status || "pending").replace(/_/g, " ")}
+                </Badge>
+              </div>
+            ))}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -856,14 +856,34 @@ export default function TemplateMarketplace() {
                 <Label className="text-xs font-semibold">Category *</Label>
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  value={createForm.category}
-                  onChange={e => setCreateForm(prev => ({ ...prev, category: e.target.value }))}
+                  value={
+                    createForm.category && !categories.filter(c => c !== "All").includes(createForm.category)
+                      ? "__custom__"
+                      : createForm.category
+                  }
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === "__custom__") {
+                      setCreateForm(prev => ({ ...prev, category: "Custom" }));
+                    } else {
+                      setCreateForm(prev => ({ ...prev, category: v }));
+                    }
+                  }}
                 >
                   <option value="">Select category...</option>
                   {categories.filter(c => c !== "All").map(c => (
                     <option key={c} value={c}>{c}</option>
                   ))}
+                  <option value="__custom__">+ Custom Category...</option>
                 </select>
+                {createForm.category && !categories.filter(c => c !== "All").includes(createForm.category) && (
+                  <Input
+                    value={createForm.category === "Custom" ? "" : createForm.category}
+                    onChange={e => setCreateForm(prev => ({ ...prev, category: e.target.value || "Custom" }))}
+                    placeholder="Enter custom category..."
+                    className="h-9 text-xs mt-1.5"
+                  />
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Version Status</Label>

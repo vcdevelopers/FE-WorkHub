@@ -656,7 +656,7 @@ export function BulkTaskUpload({
         task_topic: r.topic.trim(),
         description: r.description || "",
         priority: r.priority || defaultPriority || "P3",
-        status: r.status || defaultStatus || "todo",
+        status: (r.status || defaultStatus || "todo") === "in-progress" ? "in_progress" : (r.status || defaultStatus || "todo"),
         created_date: r.createdDate || null,
         created_time: r.createdTime || null,
         due_date: r.dueDate || new Date().toISOString().split("T")[0],
@@ -2692,7 +2692,15 @@ export function BulkTaskUpload({
                     const isInProgress = statusStr === "in_progress" || statusStr === "in-progress";
                     const isBlocked = statusStr === "delayed" || statusStr === "blocked" || statusStr === "on_hold";
                     
-                    const statusLabel = isDone ? "Done" : isInProgress ? "In Progress" : isBlocked ? "Blocked" : "Yet to Start";
+                    const statusLabel = isDone
+                      ? "Done"
+                      : isInProgress
+                      ? "In Progress"
+                      : isBlocked
+                      ? "Blocked"
+                      : (statusStr === "pending" || statusStr === "todo" || statusStr === "yet_to_start")
+                      ? "Yet to Start"
+                      : statusStr.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
                     const statusBadgeClass = isDone 
                       ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                       : isInProgress

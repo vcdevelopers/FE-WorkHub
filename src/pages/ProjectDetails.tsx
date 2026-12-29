@@ -560,9 +560,9 @@ export default function ProjectDetails() {
         <TabsContent value="team" className="animate-in fade-in slide-in-from-bottom-3 duration-300">
           <Card className="shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base">Assigned Team & CTC Allocation</CardTitle>
+              <CardTitle className="text-base">Assigned Team & Points Allocation</CardTitle>
               <CardDescription>
-                Live resource workload derived from assigned tasks and dynamic hourly CTC.
+                Live resource workload derived from assigned tasks and dynamic hourly points.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -597,7 +597,7 @@ export default function ProjectDetails() {
                         </div>
                       </div>
                       <div className="text-sm font-bold text-primary shrink-0">
-                        {fmtMoney(r.cost, budget.currency)}
+                        {fmtPoints(r.cost)}
                       </div>
                     </div>
                   ))}
@@ -769,36 +769,80 @@ export default function ProjectDetails() {
               </p>
             ) : (
               <>
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border p-3 bg-primary/5 border-primary/20">
+                    <p className="text-[11px] text-muted-foreground">Total Points</p>
+                    <p className="text-base font-bold text-primary mt-0.5">
+                      {fmtPoints(budget?.calculated_budget ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border p-3">
+                    <p className="text-[11px] text-muted-foreground">Resource Points</p>
+                    <p className="text-base font-bold mt-0.5">
+                      {fmtPoints(budget?.resource_cost ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border p-3">
+                    <p className="text-[11px] text-muted-foreground">Approved Tools</p>
+                    <p className="text-base font-bold text-emerald-600 mt-0.5">
+                      {fmtPoints(budget?.approved_requirements_cost ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border p-3">
+                    <p className="text-[11px] text-muted-foreground">Resources</p>
+                    <p className="text-base font-bold mt-0.5">
+                      {budget.resource_breakdown.length}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Explanation Note */}
+                <p className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg border">
+                  Points are auto-computed from each resource&apos;s allocated task hours (including any overdue delay hours on incomplete tasks) multiplied by their hourly rate, plus approved tool requests.
+                </p>
+
+                {/* Chart */}
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={budget.resource_breakdown}>
+                    <BarChart data={budget.resource_breakdown} margin={{ top: 10, right: 16, left: 8, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                       <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip formatter={(v: any) => [`${v} pts`, "Points Used"]} />
-                      <Bar dataKey="cost" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                      <Tooltip formatter={(v: any) => [`${Number(v).toLocaleString("en-IN")} pts`, "Points Used"]} />
+                      <Bar dataKey="cost" fill="#6366f1" maxBarSize={56} radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+
+                {/* Detailed Breakdown Table */}
                 <div className="rounded-lg border overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/60 text-xs uppercase text-muted-foreground">
                       <tr>
-                        <th className="py-2 px-3 text-left">Resource</th>
-                        <th className="py-2 px-3 text-right">Hours</th>
-                        <th className="py-2 px-3 text-right">Points Used</th>
+                        <th className="py-2.5 px-3 text-left">Resource</th>
+                        <th className="py-2.5 px-3 text-right">Tasks</th>
+                        <th className="py-2.5 px-3 text-right">Hours</th>
+                        <th className="py-2.5 px-3 text-right">Rate / Hr</th>
+                        <th className="py-2.5 px-3 text-right">Points Used</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {budget.resource_breakdown.map((r: any) => (
-                        <tr key={r.user_id} className="hover:bg-muted/30">
-                          <td className="py-2 px-3 font-medium">{r.name}</td>
-                          <td className="py-2 px-3 text-right text-muted-foreground">{r.hours ?? 0}h</td>
-                          <td className="py-2 px-3 text-right font-semibold text-primary">
-                            {fmtPoints(r.cost ?? 0)}
-                          </td>
-                        </tr>
-                      ))}
+                      {budget.resource_breakdown.map((r: any) => {
+                        const hrs = r.total_hours ?? r.hours ?? r.estimated_hours ?? 0;
+                        const rate = r.hourly_rate ?? (hrs > 0 ? Math.round((r.cost ?? 0) / hrs) : 0);
+                        return (
+                          <tr key={r.user_id} className="hover:bg-muted/30">
+                            <td className="py-2.5 px-3 font-medium">{r.name}</td>
+                            <td className="py-2.5 px-3 text-right text-muted-foreground">{r.task_count ?? "—"}</td>
+                            <td className="py-2.5 px-3 text-right text-muted-foreground">{hrs}h</td>
+                            <td className="py-2.5 px-3 text-right text-muted-foreground">{rate} pts/h</td>
+                            <td className="py-2.5 px-3 text-right font-semibold text-primary">
+                              {fmtPoints(r.cost ?? 0)}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

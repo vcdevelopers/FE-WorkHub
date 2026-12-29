@@ -325,10 +325,25 @@ export function ProjectTasksTab({ projectId, tasks, currency = "INR", onBack }: 
             return (
               <>
                 <div className="space-y-2">
-                  {paginated.map((t: any) => (
+                  {paginated.map((t: any) => {
+                    let statusColor: string | undefined;
+                    try {
+                      const prefs = JSON.parse(localStorage.getItem("workhub_status_preferences") || "[]");
+                      const st = (t.status || "pending").toLowerCase();
+                      const match = prefs.find((p: any) =>
+                        p.key === st ||
+                        (st === "pending" && p.key === "yet_to_start") ||
+                        (st === "done" && p.key === "completed")
+                      );
+                      if (match?.color) statusColor = match.color;
+                    } catch {
+                      // ignore
+                    }
+                    return (
                     <div
                       key={t.id}
                       onClick={() => setSelectedTaskId(t.id)}
+                      style={statusColor ? { borderLeft: `4px solid ${statusColor}` } : undefined}
                       className="w-full flex items-center justify-between gap-4 p-3.5 rounded-xl border bg-card hover:bg-muted/40 hover:border-primary/40 cursor-pointer transition-all shadow-sm"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -344,12 +359,17 @@ export function ProjectTasksTab({ projectId, tasks, currency = "INR", onBack }: 
                         {t.due_date && (
                           <span className="text-xs text-muted-foreground">{t.due_date}</span>
                         )}
-                        <Badge variant="secondary" className="text-[10px] capitalize">
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] capitalize"
+                          style={statusColor ? { backgroundColor: `${statusColor}20`, color: statusColor, borderColor: `${statusColor}40` } : undefined}
+                        >
                           {(t.status || "pending").replace(/_/g, " ")}
                         </Badge>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
                 {totalListPages > 1 && (
                   <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
